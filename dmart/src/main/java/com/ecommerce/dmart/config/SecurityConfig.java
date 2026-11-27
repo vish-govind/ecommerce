@@ -1,5 +1,7 @@
 package com.ecommerce.dmart.config;
 
+import java.util.List;
+
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.context.annotation.Bean;
@@ -7,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,6 +17,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.ecommerce.dmart.service.UserAuthServiceImpl;
 
@@ -27,6 +34,7 @@ public class SecurityConfig {
     public SecurityConfig(
             JwtAuthFilter jwtAuthFilter,
             UserAuthServiceImpl userDetailsService) {
+
         this.jwtAuthFilter = jwtAuthFilter;
         this.userDetailsService = userDetailsService;
     }
@@ -36,8 +44,13 @@ public class SecurityConfig {
             throws Exception {
 
         http
+            // Enable CORS
+            .cors(Customizer.withDefaults())
+
+            // Disable CSRF for stateless REST APIs
             .csrf(csrf -> csrf.disable())
 
+            // Authorization rules
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/auth/**",
@@ -52,7 +65,7 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
 
-            // Handle authentication and authorization failures
+            // Authentication and authorization exception handling
             .exceptionHandling(exception -> exception
 
                 // Unauthenticated requests: 401
@@ -67,7 +80,7 @@ public class SecurityConfig {
                     );
                 })
 
-                // Authenticated but insufficient permissions: 403
+                // Insufficient permissions: 403
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     response.setContentType("application/json");
@@ -80,10 +93,12 @@ public class SecurityConfig {
                 })
             )
 
+            // Stateless JWT authentication
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
 
+            // JWT filter
             .addFilterBefore(
                 jwtAuthFilter,
                 UsernamePasswordAuthenticationFilter.class
@@ -92,11 +107,40 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // CORS configuration for React frontend
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        configuration.setAllowedOrigins(
+            List.of("http://localhost:5173")
+        );
+
+        configuration.setAllowedMethods(
+            List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
+        );
+
+        configuration.setAllowedHeaders(
+            List.of("Authorization", "Content-Type")
+        );
+
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", configuration);
+
+        return source;
+    }
+
+    // Authentication manager
     @Bean
     public AuthenticationManager authenticationManager() {
 
         DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider();
+            new DaoAuthenticationProvider();
 
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
@@ -104,6 +148,7 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
+    // BCrypt password encoder
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

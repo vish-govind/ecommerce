@@ -1,6 +1,7 @@
 package com.ecommerce.dmart.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -9,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import com.ecommerce.dmart.dto.OrderDTO;
@@ -16,8 +18,11 @@ import com.ecommerce.dmart.exception.EntityNotFoundException;
 import com.ecommerce.dmart.exception.InvalidRequestException;
 import com.ecommerce.dmart.mapper.OrderMapper;
 import com.ecommerce.dmart.model.Cart;
+import com.ecommerce.dmart.model.CartItem;
 import com.ecommerce.dmart.model.Order;
+import com.ecommerce.dmart.model.OrderItem;
 import com.ecommerce.dmart.model.OrderStatus;
+import com.ecommerce.dmart.model.ProductVariant;
 import com.ecommerce.dmart.model.User;
 import com.ecommerce.dmart.repository.CartRepository;
 import com.ecommerce.dmart.repository.OrderRepository;
@@ -28,13 +33,18 @@ import jakarta.transaction.Transactional;
 @Service
 public class OrderServiceImpl implements OrderService {
 
-    private static final Logger logger = LoggerFactory.getLogger(OrderServiceImpl.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(OrderServiceImpl.class);
+
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final UserRepository userRepository;
 
-    public OrderServiceImpl(OrderRepository orderRepository,
-            CartRepository cartRepository, UserRepository userRepository) {
+    public OrderServiceImpl(
+            OrderRepository orderRepository,
+            CartRepository cartRepository,
+            UserRepository userRepository) {
+
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.userRepository = userRepository;
@@ -42,81 +52,141 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    @CacheEvict(value = { "orders", "order" }, key = "#userId")
-    public OrderDTO placeOrder(Long userId) {
-        logger.info("Placing order for user {}", userId);
-        User user = userRepository.findById(userId).orElseThrow(() -> {
-            logger.error("User with ID {} not found", userId);
-            return new EntityNotFoundException("User", userId);
-        });
+    @CacheEvict(value = {"orders", "order"}, allEntries = true)
+    public OrderDTO placeOrder(String username) {
 
-        Cart cart = cartRepository.findByUser(user).orElseThrow(() -> {
-            logger.error("No cart found for user with ID {}", userId);
-            return new EntityNotFoundException("No cart found for user with ID " + userId);
-        });
+        logger.info("Placing order for user {}", username);
+
+        User user = userRepository.findByUserName(username)
+                .orElseThrow(() -> new InvalidRequestException(
+                        "User not found: " + username));
+
+        Cart cart = cartRepository.findByUser(user)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "No cart found for user with ID " + user.getUserId()));
 
         if (cart.getItems().isEmpty()) {
-            logger.error("Cannot place an order with an empty cart for user ID {}", userId);
-            throw new InvalidRequestException("Cannot place an order with an empty cart.");
+            throw new InvalidRequestException(
+                    "Cannot place an order with an empty cart.");
         }
 
+        // Calculate total using the selected variant price
         double orderTotal = cart.getItems().stream()
-                .mapToDouble(item -> item.getProduct().getPrice() * item.getQuantity())
+                .mapToDouble(item ->
+                        getCartItemPrice(item) * item.getQuantity())
                 .sum();
 
         if (orderTotal <= 0) {
-            logger.error("Order total amount must be greater than zero for user ID {}", userId);
-            throw new InvalidRequestException("Order total amount must be greater than zero.");
+            throw new InvalidRequestException(
+                    "Order total amount must be greater than zero.");
         }
 
-        cart.setTotalAmount(orderTotal);
-        cartRepository.save(cart);
-
-        // Create order but DO NOT clear the cart yet
         Order order = new Order();
         order.setUser(user);
-        order.setCart(cart);
         order.setTotalAmount(orderTotal);
-        order.setStatus(OrderStatus.PENDING); // Order is pending until payment is confirmed
+        order.setStatus(OrderStatus.PENDING);
         order.setOrderDate(LocalDateTime.now());
 
+        List<OrderItem> orderItems = new ArrayList<>();
+
+        for (CartItem cartItem : cart.getItems()) {
+
+            ProductVariant variant = cartItem.getVariant();
+
+            OrderItem orderItem = new OrderItem();
+
+            orderItem.setOrder(order);
+            orderItem.setProduct(cartItem.getProduct());
+            orderItem.setVariant(variant);
+
+            // Save purchase-time snapshots
+            orderItem.setProductName(
+                    cartItem.getProduct().getProductName());
+
+            orderItem.setDescription(
+                    cartItem.getProduct().getDescription());
+
+            orderItem.setPrice(getCartItemPrice(cartItem));
+
+            orderItem.setImageUrl(
+                    cartItem.getProduct().getImageUrl());
+
+            orderItem.setPackageSize(
+                    variant != null ? variant.getPackageSize() : null);
+
+            orderItem.setBarcode(
+                    variant != null ? variant.getBarcode() : null);
+
+            orderItem.setQuantity(cartItem.getQuantity());
+
+            orderItems.add(orderItem);
+        }
+
+        order.setItems(orderItems);
+
         Order savedOrder = orderRepository.save(order);
-        logger.info("Order placed successfully for user {} with order ID {}", userId, savedOrder.getOrderId());
+
+        logger.info("Order {} placed successfully for user {}",
+                savedOrder.getOrderId(), username);
+
         return OrderMapper.toDto(savedOrder);
     }
 
+    /**
+     * Returns the selected variant price.
+     * Falls back to the base product price for legacy cart items.
+     */
+    private double getCartItemPrice(CartItem cartItem) {
+
+        ProductVariant variant = cartItem.getVariant();
+
+        if (variant == null) {
+            return cartItem.getProduct().getPrice();
+        }
+
+        if (!variant.getProduct().getProductId()
+                .equals(cartItem.getProduct().getProductId())) {
+            throw new InvalidRequestException(
+                    "Selected variant does not belong to this product.");
+        }
+
+        if (!variant.isAvailable()) {
+            throw new InvalidRequestException(
+                    "Selected product variant is unavailable.");
+        }
+
+        return variant.getPrice();
+    }
+
     @Override
-    @Cacheable(value = "orders", key = "#userId")
-    public List<OrderDTO> getOrdersByUser(Long userId) {
-        logger.info("Fetching orders for user {}", userId);
-        if (!userRepository.existsById(userId)) {
-            throw new EntityNotFoundException("User", userId);
-        }
+    @Cacheable(value = "orders", key = "#username")
+    public List<OrderDTO> getOrdersByUser(String username) {
 
-        List<Order> userOrders = orderRepository.findByUserUserId(userId);
+        User user = userRepository.findByUserName(username)
+                .orElseThrow(() -> new InvalidRequestException(
+                        "User not found: " + username));
 
-        if (userOrders.isEmpty()) {
-            logger.error("Orders not found for userId {}", userId);
-            throw new EntityNotFoundException("Orders for user ID", userId);
-        }
+        List<Order> userOrders =
+                orderRepository.findByUserUserId(user.getUserId());
 
-        List<OrderDTO> orders = userOrders.stream()
-                .map(order -> OrderMapper.toDto(order))
+        return userOrders.stream()
+                .map(OrderMapper::toDto)
                 .collect(Collectors.toList());
-        logger.info("Fetched {} orders for user {}", orders.size(), userId);
-        return orders;
     }
 
     @Override
     @Cacheable(value = "order", key = "#orderId")
-    public OrderDTO getOrderById(Long orderId) {
-        logger.info("Fetching order with ID {}", orderId);
+    public OrderDTO getOrderById(Long orderId, String username) {
+
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> {
-                    logger.error("Order with ID {} not found", orderId);
-                    return new EntityNotFoundException("Order", orderId);
-                });
-        logger.info("Fetched order with ID {} successfully", orderId);
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Order", orderId));
+
+        if (!order.getUser().getUserName().equals(username)) {
+            throw new AccessDeniedException(
+                    "You are not authorized to access this order.");
+        }
+
         return OrderMapper.toDto(order);
     }
 
@@ -126,16 +196,12 @@ public class OrderServiceImpl implements OrderService {
             @CacheEvict(value = "orders", allEntries = true)
     })
     public void cancelOrder(Long orderId) {
-        logger.info("Cancelling order with ID {}", orderId);
 
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> {
-                    logger.error("Order with ID {} not found", orderId);
-                    return new EntityNotFoundException("Order", orderId);
-                });
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Order", orderId));
 
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            logger.error("Order with ID {} is already cancelled", orderId);
             throw new InvalidRequestException(
                     "Order with ID " + orderId + " is already cancelled.");
         }
@@ -143,7 +209,6 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
 
-        logger.info("Order with ID {} cancelled successfully", orderId);
+        logger.info("Order {} cancelled successfully", orderId);
     }
-
 }

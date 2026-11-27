@@ -11,7 +11,7 @@ public interface CartService {
 
     void updateCart(String username, CartItemDTO cartItemDto);
 
-    void removeFromCart(String username, Long productId);
+    void removeFromCart(String username, Long productId, Long variantId);
 
     List<CartItemDTO> getCartItems(String username);
 

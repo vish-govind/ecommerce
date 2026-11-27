@@ -4,13 +4,13 @@ import java.util.List;
 
 import com.ecommerce.dmart.dto.OrderDTO;
 
-
-
 public interface OrderService {
-	
-	 OrderDTO placeOrder(Long userId);
-	 List<OrderDTO> getOrdersByUser(Long userId);
-	 OrderDTO getOrderById(Long orderId);
-	 void cancelOrder(Long orderId);
 
+    OrderDTO placeOrder(String username);
+
+    List<OrderDTO> getOrdersByUser(String username);
+
+    OrderDTO getOrderById(Long orderId, String username);
+
+    void cancelOrder(Long orderId);
 }

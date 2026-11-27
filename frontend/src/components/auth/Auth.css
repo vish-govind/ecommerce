@@ -1,0 +1,219 @@
+
+/* =========================================
+   1. LOGIN / REGISTER CONTAINERS
+========================================= */
+
+.login-container,
+.register-container {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.login-container h1,
+.register-container h1 {
+  font-size: 30px;
+  font-weight: 700;
+  color: #17232c;
+  margin-bottom: 7px;
+}
+
+.auth-subtitle {
+  font-size: 14px;
+  color: #718087;
+  margin-bottom: 32px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   2. AUTH FORMS
+========================================= */
+
+.auth-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.auth-form label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #34434a;
+  margin-top: 8px;
+  margin-bottom: 2px;
+}
+
+.auth-form .MuiTextField-root {
+  width: 100%;
+}
+
+.auth-form .MuiOutlinedInput-root {
+  height: 46px;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 14px;
+}
+
+.auth-form .MuiOutlinedInput-input {
+  padding: 12px 10px;
+}
+
+.auth-form .MuiOutlinedInput-notchedOutline {
+  border-color: #dce4e7;
+}
+
+.auth-form .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: #008b8b;
+}
+
+.auth-form .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: #008b8b;
+  border-width: 1.5px;
+}
+
+.auth-form .MuiInputAdornment-root .MuiSvgIcon-root {
+  color: #71838b;
+  font-size: 20px;
+}
+
+/* =========================================
+   3. LOGIN OPTIONS
+========================================= */
+
+.login-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  margin-bottom: 14px;
+}
+
+.login-options .MuiFormControlLabel-root {
+  margin-left: -9px;
+}
+
+.login-options .MuiCheckbox-root {
+  color: #8a999f;
+}
+
+.login-options .MuiCheckbox-root.Mui-checked {
+  color: #008b8b;
+}
+
+.login-options .MuiFormControlLabel-label {
+  font-size: 13px;
+  color: #53666d;
+}
+
+.forgot-password {
+  color: #008b8b;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* =========================================
+   4. PRIMARY AUTH BUTTON
+========================================= */
+
+.auth-form .auth-button {
+  width: 100%;
+  height: 46px;
+  background: #008b8b;
+  color: #ffffff;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: none;
+  box-shadow: none;
+  margin-top: 5px;
+  transition: background 0.2s ease;
+}
+
+.auth-form .auth-button:hover {
+  background: #007575;
+  box-shadow: none;
+}
+
+.auth-form .auth-button:disabled {
+  background: #80bdbd;
+  color: #ffffff;
+}
+
+/* =========================================
+   5. LOGIN / REGISTER NAVIGATION
+========================================= */
+
+.auth-switch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 30px;
+  font-size: 13px;
+  color: #718087;
+}
+
+.auth-switch a {
+  color: #008b8b;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.auth-switch a:hover {
+  color: #006c6c;
+}
+
+/* =========================================
+   6. REGISTER FORM ADJUSTMENTS
+========================================= */
+
+.register-container .auth-form {
+  gap: 6px;
+}
+
+.register-container .auth-button {
+  margin-top: 15px;
+}
+
+.register-container .auth-switch {
+  margin-top: 22px;
+}
+
+/* =========================================
+   7. API FEEDBACK MESSAGES
+========================================= */
+
+.auth-error {
+  color: #d32f2f;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.auth-success {
+  color: #16834a;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* =========================================
+   8. RESPONSIVE FORM STYLES
+========================================= */
+
+@media (max-width: 768px) {
+  .login-container,
+  .register-container {
+    max-width: 480px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-container h1,
+  .register-container h1 {
+    font-size: 26px;
+  }
+}

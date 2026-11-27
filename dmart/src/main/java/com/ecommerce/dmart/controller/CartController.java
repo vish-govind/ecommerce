@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ecommerce.dmart.dto.CartDTO;
@@ -38,10 +39,13 @@ public class CartController {
             @RequestBody CartItemDTO cartItemDto) {
 
         String username = authentication.getName();
+
         logger.info("Adding product {} to cart for user {}",
                 cartItemDto.getProductId(), username);
 
-        CartDTO updatedCart = cartService.addToCart(username, cartItemDto);
+        CartDTO updatedCart =
+                cartService.addToCart(username, cartItemDto);
+
         return ResponseEntity.ok(updatedCart);
     }
 
@@ -51,17 +55,25 @@ public class CartController {
             @RequestBody CartItemDTO cartItemDto) {
 
         String username = authentication.getName();
+
         cartService.updateCart(username, cartItemDto);
+
         return ResponseEntity.ok("Cart updated");
     }
 
     @DeleteMapping("/items/{productId}")
     public ResponseEntity<String> removeFromCart(
             Authentication authentication,
-            @PathVariable Long productId) {
+            @PathVariable Long productId,
+            @RequestParam(required = false) Long variantId) {
 
         String username = authentication.getName();
-        cartService.removeFromCart(username, productId);
+
+        logger.info("Removing product {} variant {} from cart for user {}",
+                productId, variantId, username);
+
+        cartService.removeFromCart(username, productId, variantId);
+
         return ResponseEntity.ok("Item removed from cart");
     }
 
@@ -70,21 +82,28 @@ public class CartController {
             Authentication authentication) {
 
         String username = authentication.getName();
-        return ResponseEntity.ok(cartService.getCartItems(username));
+
+        return ResponseEntity.ok(
+                cartService.getCartItems(username));
     }
 
     @DeleteMapping
-    public ResponseEntity<String> clearCart(Authentication authentication) {
+    public ResponseEntity<String> clearCart(
+            Authentication authentication) {
 
         String username = authentication.getName();
+
         cartService.clearCart(username);
+
         return ResponseEntity.ok("Cleared the Cart");
     }
 
     @GetMapping
-    public ResponseEntity<CartDTO> getCart(Authentication authentication) {
+    public ResponseEntity<CartDTO> getCart(
+            Authentication authentication) {
 
         String username = authentication.getName();
+
         return ResponseEntity.ok(cartService.getCart(username));
     }
 }

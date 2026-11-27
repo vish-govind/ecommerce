@@ -64,6 +64,7 @@ public class ProductServiceImpl implements ProductService {
 		product.setPrice(productDto.getPrice());
 		product.setCategory(productDto.getCategory());
 		product.setImageUrl(productDto.getImageUrl());
+		product.setBrand(productDto.getBrand());
 
 		Product updatedProduct = productRepo.save(product);
 		logger.info("Product updated successfully with ID: {}", updatedProduct.getProductId());

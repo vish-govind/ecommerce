@@ -15,18 +15,18 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrderDTO {
-	
-	private Long orderId;
+
+    private Long orderId;
     private Long userId;
-    private String userName;  
-    private String email;     
-    private Long cartId;      
-    private List<CartItemDTO> items;  
+    private String userName;
+    private String email;
+    private List<OrderItemDTO> items;
     private double totalAmount;
     private String status;
-    @JsonFormat(shape = JsonFormat.Shape.STRING,
-            pattern = "yyyy-MM-dd'T'HH:mm:ss")
+
+    @JsonFormat(
+        shape = JsonFormat.Shape.STRING,
+        pattern = "yyyy-MM-dd'T'HH:mm:ss"
+    )
     private LocalDateTime orderDate;
-
-
 }
